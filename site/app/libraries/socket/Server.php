@@ -118,7 +118,7 @@ class Server implements MessageComponentInterface {
             $token = TokenManager::parseWebSocketToken($websocket_token);
             $user_id = $token->claims()->get('sub');
             $authorized_pages = $token->claims()->get('authorized_pages');
-            $full_access_grader = $token->claims()->get('full_access_grader') ?? false;
+            $full_access_per_page = $token->claims()->get('full_access_grader_per_page') ?? [];
 
             // Parse the query parameters for the page identifier
             $params = [];
@@ -139,6 +139,9 @@ class Server implements MessageComponentInterface {
             elseif (!array_key_exists($authorized_page, $authorized_pages) || time() > intval($authorized_pages[$authorized_page])) {
                 return false;
             }
+
+            // Get the full_access_grader status for this specific page
+            $full_access_grader = $full_access_per_page[$authorized_page] ?? false;
 
             // Set up the connection
             $this->setSocketClient($user_id, $conn);
@@ -224,13 +227,6 @@ class Server implements MessageComponentInterface {
      */
     private function getSocketClientPage(ConnectionInterface $conn): ?string {
         return $this->pages[$conn->resourceId] ?? null;
-    }
-
-    /**
-     * Fetches full_access_grader flag for a given socket Connection object
-     */
-    private function getSocketClientFullAccess(ConnectionInterface $conn): bool {
-        return $this->full_access[$conn->resourceId] ?? false;
     }
 
     /**

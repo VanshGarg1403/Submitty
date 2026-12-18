@@ -962,6 +962,7 @@ class Core {
 
         $user_id = $this->user->getId();
         $existing_authorized_pages = [];
+        $existing_full_access_per_page = [];
         $cookie_key = 'submitty_websocket_token';
         $existing_token = $_COOKIE[$cookie_key] ?? null;
 
@@ -972,6 +973,7 @@ class Core {
 
                 $token_user_id = $token->claims()->get('sub');
                 $token_authorized_pages = $token->claims()->get('authorized_pages');
+                $token_full_access_per_page = $token->claims()->get('full_access_grader_per_page') ?? [];
 
                 if (!array_key_exists($page, $token_authorized_pages) || time() > intval($token_authorized_pages[$page])) {
                     // Refresh for missing or expired pages
@@ -986,6 +988,7 @@ class Core {
                     else {
                         // Persist existing authorized pages for reuse, where expired pages will be filtered out
                         $existing_authorized_pages = $token_authorized_pages;
+                        $existing_full_access_per_page = $token_full_access_per_page;
                     }
                 }
             }
@@ -996,7 +999,7 @@ class Core {
         }
 
         try {
-            $token = TokenManager::generateWebSocketToken($user_id, $page, $existing_authorized_pages, $this->user->accessFullGrading());
+            $token = TokenManager::generateWebSocketToken($user_id, $page, $existing_authorized_pages, $this->user->accessFullGrading(), $existing_full_access_per_page);
             $expire_time = $token->claims()->get('expire_time');
             Utils::setCookie($cookie_key, $token->toString(), $expire_time);
             return $token->toString();

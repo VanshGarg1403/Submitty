@@ -81,14 +81,15 @@ class TokenManager {
      * @param string $user_id User ID
      * @param string $page Full page identifier the user should have access to
      * @param array<string, int> $existing_authorized_pages Array of existing authorized pages the user has access to, where the key is the unique page identifier and the value is the expiration time
-     * @param bool $full_access_grader Whether the user has full grading access
+     * @param bool $full_access_grader Whether the user has full grading access for this page
      * @return Token WebSocket authorization token
      */
     public static function generateWebSocketToken(
         string $user_id,
         string $page,
         ?array $existing_authorized_pages = [],
-        bool $full_access_grader = false
+        bool $full_access_grader = false,
+        ?array $existing_full_access_per_page = []
     ): Token {
         $token_expire_time = (new \DateTime())->add(\DateInterval::createFromDateString(self::WEBSOCKET_TOKEN_EXPIRATION))->getTimestamp();
 
@@ -103,13 +104,17 @@ class TokenManager {
         // Persist the new authorized page with the latest expiration time
         $authorized_pages[$page] = $token_expire_time;
 
+        // Merge existing full_access_grader per page with the new one
+        $full_access_per_page = $existing_full_access_per_page;
+        $full_access_per_page[$page] = $full_access_grader;
+
         return self::$configuration->builder()
             ->issuedAt(new \DateTimeImmutable())
             ->issuedBy(self::$issuer)
             ->relatedTo($user_id)
             ->withClaim('authorized_pages', $authorized_pages)
             ->withClaim('expire_time', $token_expire_time)
-            ->withClaim('full_access_grader', $full_access_grader)
+            ->withClaim('full_access_grader_per_page', $full_access_per_page)
             ->getToken(
                 self::$configuration->signer(),
                 self::$configuration->signingKey()
